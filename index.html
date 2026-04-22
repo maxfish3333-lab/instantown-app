@@ -1,0 +1,138 @@
+ <!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Instantown - PROX Protocol Test</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes pulse-orange { 0% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0.7); } 70% { box-shadow: 0 0 0 20px rgba(249, 115, 22, 0); } 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); } }
+        @keyframes pulse-green { 0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.7); } 70% { box-shadow: 0 0 0 25px rgba(34, 197, 94, 0); } 100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); } }
+        .prox-active { animation: pulse-orange 2s infinite; }
+        .match-active { animation: pulse-green 1.5s infinite; }
+        #status-circle { transition: all 0.5s ease; border-width: 14px; }
+    </style>
+</head>
+<body class="bg-slate-50 font-sans min-h-screen flex flex-col items-center p-6 text-slate-900">
+
+    <header class="text-center mt-6 mb-10">
+        <h1 class="text-3xl font-black text-orange-600 tracking-tighter">INSTANTOWN</h1>
+        <div class="bg-white border border-slate-200 text-slate-500 text-[10px] px-3 py-1 rounded-full font-bold uppercase mt-2 shadow-sm inline-block tracking-widest">
+            STABLE BETA • PROTOCOLO PROX
+        </div>
+    </header>
+
+    <div id="status-circle" class="w-64 h-64 rounded-full bg-white border-slate-200 flex flex-col items-center justify-center shadow-2xl mb-10 relative">
+        <div id="dist-val" class="text-6xl font-black italic tracking-tighter text-slate-300">---</div>
+        <div id="unit" class="text-xs font-bold text-slate-400 -mt-1">METRI</div>
+    </div>
+
+    <div class="w-full max-w-xs space-y-4">
+        <div id="info-box" class="bg-white p-5 rounded-2xl shadow-md border-l-4 border-slate-300">
+            <p id="main-msg" class="text-sm font-black text-slate-400 uppercase tracking-tight">GPS Spento</p>
+            <p id="sub-msg" class="text-[11px] text-slate-400 mt-1 leading-tight">Attiva il test per collegarti ai satelliti.</p>
+        </div>
+
+        <div class="flex items-center justify-between bg-slate-900 p-4 rounded-2xl shadow-lg border border-slate-700">
+            <span class="text-[9px] font-black text-slate-500 uppercase tracking-[0.2em]">Stato Fondi</span>
+            <div id="escrow-pill" class="px-3 py-1 rounded-full text-[9px] font-black bg-slate-800 text-slate-600 uppercase">Inattivo</div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-3 gap-2 mt-8 w-full max-w-xs opacity-30">
+        <div class="bg-white py-2 rounded-lg text-[8px] font-bold text-center shadow-sm">ALIMENTARE</div>
+        <div class="bg-white py-2 rounded-lg text-[8px] font-bold text-center shadow-sm">MODA</div>
+        <div class="bg-white py-2 rounded-lg text-[8px] font-bold text-center shadow-sm">ALTRO</div>
+    </div>
+
+    <button id="start-btn" onclick="initPROX()" class="mt-auto mb-6 bg-orange-600 text-white w-full max-w-xs py-5 rounded-2xl font-black shadow-[0_10px_25px_-5px_rgba(234,88,12,0.4)] uppercase tracking-widest active:scale-95 transition-all">
+        Avvia Verifica Prossimità
+    </button>
+
+    <script>
+        // Coordinate Target: Montesacro (da te fornite)
+        const TARGET = { lat: 41.944417, lon: 12.554703 };
+        let watchId = null;
+
+        function initPROX() {
+            if (!navigator.geolocation) return alert("Errore: Il tuo browser non supporta il GPS.");
+            
+            document.getElementById('start-btn').innerText = "Motore Attivo...";
+            document.getElementById('start-btn').classList.replace('bg-orange-600', 'bg-slate-400');
+            document.getElementById('main-msg').innerText = "Ricerca Posizione...";
+            
+            watchId = navigator.geolocation.watchPosition(updateUI, handleError, {
+                enableHighAccuracy: true,
+                maximumAge: 0,
+                timeout: 15000
+            });
+        }
+
+        function updateUI(pos) {
+            const myLat = pos.coords.latitude;
+            const myLon = pos.coords.longitude;
+            const d = Math.round(getDistance(myLat, myLon, TARGET.lat, TARGET.lon));
+
+            const circle = document.getElementById('status-circle');
+            const distVal = document.getElementById('dist-val');
+            const infoBox = document.getElementById('info-box');
+            const mainMsg = document.getElementById('main-msg');
+            const subMsg = document.getElementById('sub-msg');
+            const escrowPill = document.getElementById('escrow-pill');
+
+            distVal.innerText = d;
+            distVal.classList.remove('text-slate-300');
+            distVal.classList.add('text-slate-900');
+
+            // LOGICA RAGGI AZIONE
+            if (d <= 15) {
+                // MATCH (15mt)
+                circle.style.borderColor = "#22c55e";
+                circle.className = "w-64 h-64 rounded-full bg-white border-green-500 flex flex-col items-center justify-center shadow-2xl mb-10 match-active";
+                infoBox.style.borderColor = "#22c55e";
+                mainMsg.innerText = "Match Riuscito!";
+                mainMsg.className = "text-sm font-black text-green-600 uppercase";
+                subMsg.innerText = "Sei nel punto d'incontro. Rilascia i fondi Escrow.";
+                escrowPill.innerText = "Rilasciabili";
+                escrowPill.className = "px-3 py-1 rounded-full text-[9px] font-black bg-green-500 text-white uppercase shadow-sm";
+            } 
+            else if (d <= 200) {
+                // PROSSIMITÀ (200mt)
+                circle.style.borderColor = "#f97316";
+                circle.className = "w-64 h-64 rounded-full bg-white border-orange-500 flex flex-col items-center justify-center shadow-2xl mb-10 prox-active";
+                infoBox.style.borderColor = "#f97316";
+                mainMsg.innerText = "L'Occasione Bussa!";
+                mainMsg.className = "text-sm font-black text-orange-500 uppercase";
+                subMsg.innerText = "Sei a meno di 200mt. Prezzo bloccato in Escrow.";
+                escrowPill.innerText = "Locked";
+                escrowPill.className = "px-3 py-1 rounded-full text-[9px] font-black bg-orange-500 text-white uppercase shadow-sm";
+            } 
+            else {
+                // RICERCA (>200mt)
+                circle.style.borderColor = "#e2e8f0";
+                circle.className = "w-64 h-64 rounded-full bg-white border-slate-200 flex flex-col items-center justify-center shadow-2xl mb-10";
+                infoBox.style.borderColor = "#cbd5e1";
+                mainMsg.innerText = "In Avvicinamento";
+                mainMsg.className = "text-sm font-black text-slate-400 uppercase";
+                subMsg.innerText = "Continua verso il target per attivare PROX.";
+                escrowPill.innerText = "In attesa";
+                escrowPill.className = "px-3 py-1 rounded-full text-[9px] font-black bg-slate-800 text-slate-500 uppercase";
+            }
+        }
+
+        function getDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371e3; // Raggio terra metri
+            const p1 = lat1 * Math.PI/180;
+            const p2 = lat2 * Math.PI/180;
+            const dp = (lat2-lat1) * Math.PI/180;
+            const dl = (lon2-lon1) * Math.PI/180;
+            const a = Math.sin(dp/2) * Math.sin(dp/2) + Math.cos(p1) * Math.cos(p2) * Math.sin(dl/2) * Math.sin(dl/2);
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+        }
+
+        function handleError(err) {
+            alert("Errore GPS: Per favore attiva la localizzazione e ricarica.");
+        }
+    </script>
+</body>
+</html>
